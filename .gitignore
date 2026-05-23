@@ -1,0 +1,39 @@
+# ── Datos sensibles — NUNCA subir ──────────────────────────────
+tests/pdfs/*.pdf          # PDFs reales del BCP
+output/                   # Excels generados con datos reales
+*.xlsx
+*.pdf
+
+# ── Python ─────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+.venv/
+venv/
+env/
+ENV/
+.env
+.env.*
+
+# ── IDEs ───────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.iml
+*.suo
+*.user
+
+# ── OS ─────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── Logs ───────────────────────────────────────────────────────
+*.log
+logs/

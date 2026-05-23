@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>xtrae — Convierte tu PDF del BCP a Excel</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --azul: #1a56db;
+      --azul-dark: #1240a8;
+      --verde: #057a55;
+      --gris: #6b7280;
+      --gris-claro: #f3f4f6;
+      --borde: #e5e7eb;
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #f9fafb;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 20px;
+      box-shadow: 0 8px 40px rgba(0,0,0,0.10);
+      padding: 48px 40px;
+      width: 100%;
+      max-width: 480px;
+    }
+
+    .logo {
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: #111827;
+      letter-spacing: -1px;
+      margin-bottom: 4px;
+    }
+    .logo span { color: var(--azul); }
+    .tagline { font-size: 0.875rem; color: var(--gris); margin-bottom: 36px; }
+
+    /* DROP ZONE */
+    .drop-zone {
+      border: 2px dashed var(--borde);
+      border-radius: 14px;
+      padding: 40px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      background: var(--gris-claro);
+      margin-bottom: 20px;
+      position: relative;
+    }
+    .drop-zone:hover, .drop-zone.drag-over {
+      border-color: var(--azul);
+      background: #eff6ff;
+    }
+    .drop-zone input[type="file"] {
+      position: absolute; inset: 0;
+      opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+    .drop-icon { font-size: 2.5rem; margin-bottom: 12px; }
+    .drop-text { font-size: 0.95rem; font-weight: 600; color: #374151; }
+    .drop-sub  { font-size: 0.8rem; color: var(--gris); margin-top: 4px; }
+    .file-selected {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      background: #eff6ff;
+      border: 1.5px solid var(--azul);
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 20px;
+    }
+    .file-selected.show { display: flex; }
+    .file-name { font-size: 0.875rem; font-weight: 600; color: var(--azul); flex: 1; }
+    .file-remove { background: none; border: none; cursor: pointer; color: var(--gris); font-size: 1.2rem; }
+
+    /* CAMPO CONTRASEÑA */
+    label { font-size: 0.875rem; font-weight: 600; color: #374151; display: block; margin-bottom: 6px; }
+    .input-group { position: relative; margin-bottom: 24px; }
+    input[type="password"], input[type="text"] {
+      width: 100%; padding: 12px 44px 12px 14px;
+      border: 1.5px solid var(--borde); border-radius: 10px;
+      font-size: 0.9rem; font-family: 'Inter', sans-serif;
+      outline: none; transition: border 0.2s;
+    }
+    input:focus { border-color: var(--azul); }
+    .toggle-pw {
+      position: absolute; right: 12px; top: 50%;
+      transform: translateY(-50%);
+      background: none; border: none; cursor: pointer;
+      font-size: 1.1rem; color: var(--gris);
+    }
+    .hint { font-size: 0.78rem; color: var(--gris); margin-top: 5px; }
+
+    /* BOTÓN */
+    .btn {
+      width: 100%; padding: 14px;
+      background: var(--azul); color: #fff;
+      border: none; border-radius: 10px;
+      font-size: 1rem; font-weight: 700;
+      cursor: pointer; transition: background 0.2s, transform 0.15s;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn:hover:not(:disabled) { background: var(--azul-dark); transform: translateY(-1px); }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+    /* ESTADOS */
+    .estado { display: none; border-radius: 12px; padding: 20px; margin-top: 20px; text-align: center; }
+    .estado.show { display: block; }
+    .estado.procesando { background: #eff6ff; color: var(--azul); }
+    .estado.exito { background: #f0fdf4; color: var(--verde); }
+    .estado.error { background: #fef2f2; color: #b91c1c; }
+    .estado h3 { font-size: 1rem; font-weight: 700; margin-bottom: 6px; }
+    .estado p { font-size: 0.85rem; opacity: 0.85; }
+    .spinner {
+      width: 28px; height: 28px;
+      border: 3px solid rgba(26,86,219,0.2);
+      border-top-color: var(--azul);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 12px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .btn-descargar {
+      display: inline-block; margin-top: 14px;
+      background: var(--verde); color: #fff;
+      padding: 10px 24px; border-radius: 8px;
+      font-weight: 700; font-size: 0.9rem;
+      text-decoration: none; border: none; cursor: pointer;
+    }
+
+    /* FOOTER */
+    .footer {
+      margin-top: 28px;
+      font-size: 0.78rem; color: var(--gris);
+      text-align: center; line-height: 1.7;
+    }
+    .footer a { color: var(--azul); }
+
+    .stats {
+      display: flex; gap: 16px; margin-bottom: 28px;
+    }
+    .stat {
+      flex: 1; background: var(--gris-claro);
+      border-radius: 10px; padding: 12px;
+      text-align: center;
+    }
+    .stat-num { font-size: 1.2rem; font-weight: 800; color: #111827; }
+    .stat-lbl { font-size: 0.72rem; color: var(--gris); }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <!-- Header -->
+  <div class="logo">x<span>trae</span></div>
+  <div class="tagline">Menos procesos. Más claridad. · Estado de cuenta BCP → Excel en 10 seg</div>
+
+  <!-- Stats -->
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-num">⚡ 10s</div>
+      <div class="stat-lbl">Tiempo de proceso</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num">📊 3</div>
+      <div class="stat-lbl">Hojas en el Excel</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num">🔒 0</div>
+      <div class="stat-lbl">PDFs guardados</div>
+    </div>
+  </div>
+
+  <!-- Formulario -->
+  <form id="form">
+
+    <!-- Drop zone -->
+    <div class="drop-zone" id="dropZone">
+      <input type="file" id="pdfInput" accept=".pdf" />
+      <div class="drop-icon">📄</div>
+      <div class="drop-text">Arrastra tu PDF del BCP aquí</div>
+      <div class="drop-sub">o haz clic para seleccionar · Máx. 20 MB</div>
+    </div>
+
+    <!-- Archivo seleccionado -->
+    <div class="file-selected" id="fileSelected">
+      <span>📄</span>
+      <span class="file-name" id="fileName">—</span>
+      <button type="button" class="file-remove" id="fileRemove">✕</button>
+    </div>
+
+    <!-- Contraseña -->
+    <label for="password">Contraseña del PDF</label>
+    <div class="input-group">
+      <input type="password" id="password" placeholder="Tu DNI o RUC (ej: 12345678)" autocomplete="off" />
+      <button type="button" class="toggle-pw" id="togglePw">👁</button>
+    </div>
+    <div class="hint" style="margin-top:-18px;margin-bottom:20px;">
+      💡 El BCP protege el PDF con tu DNI (persona natural) o RUC (empresa).
+    </div>
+
+    <!-- Botón -->
+    <button type="submit" class="btn" id="btnProcesar" disabled>
+      ⚡ Convertir a Excel
+    </button>
+  </form>
+
+  <!-- Estado: Procesando -->
+  <div class="estado procesando" id="estadoProcesando">
+    <div class="spinner"></div>
+    <h3>Procesando tu estado de cuenta...</h3>
+    <p>Extrayendo movimientos y categorizando con IA. Toma unos segundos.</p>
+  </div>
+
+  <!-- Estado: Éxito -->
+  <div class="estado exito" id="estadoExito">
+    <div style="font-size:2rem;margin-bottom:8px;">✅</div>
+    <h3 id="exitoTitulo">¡Excel listo!</h3>
+    <p id="exitoDetalle">Tu estado de cuenta ha sido procesado correctamente.</p>
+    <a class="btn-descargar" id="btnDescargar">📥 Descargar Excel</a>
+  </div>
+
+  <!-- Estado: Error -->
+  <div class="estado error" id="estadoError">
+    <div style="font-size:2rem;margin-bottom:8px;">❌</div>
+    <h3>Algo salió mal</h3>
+    <p id="errorMsg">Intenta de nuevo.</p>
+  </div>
+
+  <!-- Footer -->
+  <div class="footer">
+    🔒 Tu PDF se elimina inmediatamente después de procesarlo.<br/>
+    Cumplimos la <a href="#">Ley 29733</a> de Protección de Datos Personales.<br/>
+    <strong>xtrae</strong> · Hecho en Lima, Perú 🇵🇪
+  </div>
+</div>
+
+<script>
+  const pdfInput     = document.getElementById('pdfInput');
+  const dropZone     = document.getElementById('dropZone');
+  const fileSelected = document.getElementById('fileSelected');
+  const fileName     = document.getElementById('fileName');
+  const fileRemove   = document.getElementById('fileRemove');
+  const password     = document.getElementById('password');
+  const togglePw     = document.getElementById('togglePw');
+  const btnProcesar  = document.getElementById('btnProcesar');
+  const form         = document.getElementById('form');
+
+  let archivoSeleccionado = null;
+  let excelBlob = null;
+  let excelNombre = '';
+
+  // ── Drag & Drop ──────────────────────────────
+  dropZone.addEventListener('dragover', e => {
+    e.preventDefault();
+    dropZone.classList.add('drag-over');
+  });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file) seleccionarArchivo(file);
+  });
+
+  pdfInput.addEventListener('change', () => {
+    if (pdfInput.files[0]) seleccionarArchivo(pdfInput.files[0]);
+  });
+
+  function seleccionarArchivo(file) {
+    if (!file.name.toLowerCase().endsWith('.pdf')) {
+      mostrarError('Solo se aceptan archivos PDF.');
+      return;
+    }
+    archivoSeleccionado = file;
+    fileName.textContent = file.name;
+    dropZone.style.display = 'none';
+    fileSelected.classList.add('show');
+    actualizarBoton();
+  }
+
+  fileRemove.addEventListener('click', () => {
+    archivoSeleccionado = null;
+    pdfInput.value = '';
+    fileSelected.classList.remove('show');
+    dropZone.style.display = '';
+    actualizarBoton();
+    ocultarEstados();
+  });
+
+  // ── Contraseña ──────────────────────────────
+  togglePw.addEventListener('click', () => {
+    const esPassword = password.type === 'password';
+    password.type = esPassword ? 'text' : 'password';
+    togglePw.textContent = esPassword ? '🙈' : '👁';
+  });
+
+  password.addEventListener('input', actualizarBoton);
+
+  function actualizarBoton() {
+    btnProcesar.disabled = !(archivoSeleccionado && password.value.trim().length >= 6);
+  }
+
+  // ── Envío ──────────────────────────────────
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    if (!archivoSeleccionado || !password.value.trim()) return;
+
+    ocultarEstados();
+    document.getElementById('estadoProcesando').classList.add('show');
+    btnProcesar.disabled = true;
+    btnProcesar.textContent = '⏳ Procesando...';
+
+    const formData = new FormData();
+    formData.append('pdf', archivoSeleccionado);
+    formData.append('password', password.value.trim());
+
+    try {
+      const resp = await fetch('/procesar', { method: 'POST', body: formData });
+
+      document.getElementById('estadoProcesando').classList.remove('show');
+
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({ detail: 'Error desconocido.' }));
+        mostrarError(err.detail || 'Error procesando el PDF.');
+        return;
+      }
+
+      // Descargar Excel
+      const blob = await resp.blob();
+      const cd = resp.headers.get('content-disposition') || '';
+      const match = cd.match(/filename="?([^"]+)"?/);
+      excelNombre = match ? match[1] : 'xtrae_resultado.xlsx';
+      excelBlob = blob;
+
+      document.getElementById('exitoTitulo').textContent = '¡Excel listo! 🎉';
+      document.getElementById('exitoDetalle').textContent =
+        `Tu estado de cuenta fue procesado. Descárgalo ahora.`;
+      document.getElementById('estadoExito').classList.add('show');
+
+      // Configurar botón de descarga
+      const url = URL.createObjectURL(blob);
+      const btnDesc = document.getElementById('btnDescargar');
+      btnDesc.href = url;
+      btnDesc.download = excelNombre;
+
+    } catch (err) {
+      document.getElementById('estadoProcesando').classList.remove('show');
+      mostrarError('Error de conexión. ¿Está corriendo el servidor?');
+    } finally {
+      btnProcesar.disabled = false;
+      btnProcesar.innerHTML = '⚡ Convertir a Excel';
+      actualizarBoton();
+    }
+  });
+
+  function mostrarError(msg) {
+    document.getElementById('errorMsg').textContent = msg;
+    document.getElementById('estadoError').classList.add('show');
+  }
+
+  function ocultarEstados() {
+    ['estadoProcesando','estadoExito','estadoError'].forEach(id => {
+      document.getElementById(id).classList.remove('show');
+    });
+  }
+</script>
+
+</body>
+</html>
